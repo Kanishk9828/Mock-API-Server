@@ -7,6 +7,8 @@ from textwrap import dedent
 from dotenv import load_dotenv
 from langchain_anthropic import ChatAnthropic
 
+from app.services import offline
+
 load_dotenv()
 
 logger = logging.getLogger("mockverse")
@@ -132,6 +134,10 @@ class LLMService:
         else:
             raise ValueError("Invalid LLM mode. Use 'mock', 'reverse', or 'design'.")
 
+        if not ANTHROPIC_API_KEY:  # public demo: no paid calls
+            self.llm = None
+            return
+
         self.llm = ChatAnthropic(
             api_key=ANTHROPIC_API_KEY,
             model=LLM_MODEL_NAME,
@@ -143,6 +149,9 @@ class LLMService:
         # Deep copy to avoid mutating caller's data
         schema = copy.deepcopy(payload_data.get("schema", {}))
         request_input = payload_data.get("input", {})
+
+        if self.llm is None:
+            return offline.generate(self.mode, schema, request_input, payload_data)
 
         instruction = ""
         if self.mode == "mock":

@@ -2,6 +2,7 @@ import logging
 import os
 
 from dotenv import load_dotenv
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.orm import sessionmaker, declarative_base
 
@@ -20,11 +21,17 @@ DATABASE_URL = os.getenv(
     f"postgresql+asyncpg://{DATABASE_USER}:{DATABASE_PASSWORD}@{DATABASE_HOST}:{DATABASE_PORT}/{DATABASE_NAME}"
 )
 
+# Hosts hand out postgres://...?sslmode=require, which asyncpg does not understand
+_url = make_url(DATABASE_URL).set(drivername="postgresql+asyncpg")
+_ssl = {"ssl": "require"} if _url.query.get("sslmode") in ("require", "verify-ca", "verify-full") else {}
+_url = _url.difference_update_query(["sslmode", "channel_binding"])
+
 engine = create_async_engine(
-    DATABASE_URL,
+    _url,
+    connect_args=_ssl,
     echo=False,
-    pool_size=10,
-    max_overflow=20,
+    pool_size=5,
+    max_overflow=5,
     pool_pre_ping=True,
 )
 

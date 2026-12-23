@@ -1,8 +1,11 @@
 import logging
 import os
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pathlib import Path
 from contextlib import asynccontextmanager
 
 from app.routes import register, mock_response, schema_generate, auth, manage, generate_api, team, openapi
@@ -61,7 +64,18 @@ app.include_router(generate_api.router, tags=["AI API Designer"])
 app.include_router(team.router, tags=["Team Management"])
 app.include_router(openapi.router, tags=["OpenAPI Import/Export"])
 
+DIST = Path(__file__).parent / "frontend" / "dist"
+if DIST.is_dir():  # in the container the API also serves the built website
+    app.mount("/assets", StaticFiles(directory=DIST / "assets"), name="assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    async def website(path: str):
+        if path.startswith("mockserver"):
+            raise HTTPException(404, "Not found")
+        file = (DIST / path).resolve()
+        return FileResponse(file if file.is_file() and file.is_relative_to(DIST) else DIST / "index.html")
+
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=os.getenv("ENV", "dev") == "dev")
+    uvicorn.run("main:app", host=os.getenv("HOST", "127.0.0.1"), port=int(os.getenv("PORT", 8000)), reload=os.getenv("ENV", "dev") == "dev")
