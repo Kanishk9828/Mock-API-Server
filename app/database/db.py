@@ -1,9 +1,11 @@
 import logging
 import os
+from uuid import uuid4
 
 from dotenv import load_dotenv
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
+from sqlalchemy.pool import NullPool
 from sqlalchemy.orm import sessionmaker, declarative_base
 
 load_dotenv()
@@ -28,11 +30,10 @@ _url = _url.difference_update_query(["sslmode", "channel_binding"])
 
 engine = create_async_engine(
     _url,
-    connect_args=_ssl,
+    # no pool and no cached statements: safe behind a connection pooler and on serverless hosts
+    poolclass=NullPool,
+    connect_args={**_ssl, "statement_cache_size": 0, "prepared_statement_name_func": lambda: f"__asyncpg_{uuid4()}__"},
     echo=False,
-    pool_size=5,
-    max_overflow=5,
-    pool_pre_ping=True,
 )
 
 SessionLocal = sessionmaker(
