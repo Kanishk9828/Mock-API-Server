@@ -1,35 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import Route from './Route';
+import Demo from './Demo';
 import { Eye, EyeOff } from 'lucide-react';
 
-const REQUEST = `{
-  "orderId": "ORD-2041"
-}`;
-const RESPONSE = `{
-  "orderId": "ORD-2041",
-  "customer": "Asha Verma",
-  "items": [
-    { "product": "Desk lamp", "quantity": 2, "price": 1249 },
-    { "product": "Notebook", "quantity": 3, "price": 180 }
-  ],
-  "totalAmount": 3038,
-  "status": "shipped"
-}`;
-
-// What the product does, in one picture: a request goes in, a believable response comes out
-function Preview() {
-  return (
-    <div className="hidden items-center border-l border-gray-800 bg-[#0f0f10] px-12 lg:flex xl:px-20" aria-hidden="true">
-      <div className="w-full max-w-xl overflow-hidden rounded-2xl border border-gray-800 bg-gray-900">
-        <div className="flex items-center justify-between border-b border-gray-800 px-5 py-3"><Route project="shop" endpoint="order" /></div>
-        <pre className="border-b border-gray-800 px-5 py-4 font-mono text-[13px] leading-6 text-gray-400">{REQUEST}</pre>
-        <div className="flex items-center gap-2 px-5 pt-4 font-mono text-[13px]"><span className="text-accent">200 OK</span></div>
-        <pre className="px-5 pt-2 pb-5 font-mono text-[13px] leading-6 text-gray-200">{RESPONSE}</pre>
-      </div>
-    </div>
-  );
-}
 
 export default function AuthForm({ mode, onSubmit, loading }) {
   const [mail, setMail] = useState('');
@@ -154,7 +127,7 @@ export default function AuthForm({ mode, onSubmit, loading }) {
         </form>
         </div>
       </div>
-      <Preview />
+      <Demo />
     </div>
   );
 }

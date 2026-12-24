@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../lib/api';
+import Count from '../components/Count';
 import Route from '../components/Route';
 import Pagination from '../components/Pagination';
 import toast from 'react-hot-toast';
@@ -63,7 +64,7 @@ export default function Dashboard() {
         {stats.map(([label, value]) => (
           <div key={label}>
             <dt className="text-[13px] leading-5 text-gray-500">{label}</dt>
-            <dd className="text-[28px] leading-9 font-medium tabular-nums text-white">{value}</dd>
+            <dd className="text-[28px] leading-9 font-medium tabular-nums text-white"><Count to={value} /></dd>
           </div>
         ))}
       </dl>
@@ -90,7 +91,7 @@ export default function Dashboard() {
         </div>
       ) : (
         <>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="stagger grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {paginated.map((project) => {
               const modules = project.modules || [];
               return (

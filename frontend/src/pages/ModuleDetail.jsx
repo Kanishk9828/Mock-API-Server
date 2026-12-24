@@ -8,7 +8,9 @@ import ConfirmModal from '../components/ConfirmModal';
 import Pagination from '../components/Pagination';
 import toast from 'react-hot-toast';
 import { errorText, mockUrl } from '../lib/api';
+import JsonStream from '../components/JsonStream';
 import Route from '../components/Route';
+import Wire from '../components/Wire';
 
 const HISTORY_PER_PAGE = 10;
 const STATUS = [[200, 'OK'], [400, 'Bad request'], [401, 'Unauthorized'], [403, 'Forbidden'], [404, 'Not found'], [409, 'Conflict'], [422, 'Unprocessable'], [500, 'Server error'], [502, 'Bad gateway'], [503, 'Unavailable']];
@@ -30,6 +32,7 @@ export default function ModuleDetail() {
   // Mock tester
   const [mockInput, setMockInput] = useState('{}');
   const [mockStatusCode, setMockStatusCode] = useState(200);
+  const [run, setRun] = useState(0); // counts answers, so each one animates in
   const [mockResult, setMockResult] = useState(null);
   const [mockError, setMockError] = useState(null);
   const [mocking, setMocking] = useState(false);
@@ -109,11 +112,13 @@ export default function ModuleDetail() {
         input,
       });
       setMockResult({ data: res.data, status: mockStatusCode, source: res.headers['x-mock-source'] });
+      setRun((n) => n + 1);
       window.dispatchEvent(new Event('ai-used'));
     } catch (err) {
       if (err instanceof SyntaxError) {
         toast.error('Invalid JSON input');
       } else if (err.response) {
+        setRun((n) => n + 1);
         setMockError({
           status: err.response.status,
           data: err.response.data,
@@ -254,6 +259,7 @@ export default function ModuleDetail() {
       {/* Mock Tester Tab */}
       {tab === 'mock' && (
         <div className="grid gap-6 lg:grid-cols-2">
+          <div className="lg:col-span-2"><Wire run={run} waiting={mocking} ok={!answer || answer.status < 400} /></div>
           <section className="min-w-0">
             <div className="mb-2 flex h-9 items-center justify-between gap-3">
               <h2 className="text-sm font-medium text-gray-300">Request</h2>
@@ -290,7 +296,7 @@ export default function ModuleDetail() {
               {answer && <CopyButton text={JSON.stringify(answer.data, null, 2)} />}
             </div>
             <pre className="min-h-[240px] max-h-[560px] overflow-auto rounded-xl border border-gray-800 bg-[#0f0f10] p-4 font-mono text-[13px] leading-6 text-gray-200">
-              {answer ? JSON.stringify(answer.data, null, 2) : <span className="whitespace-normal font-sans text-gray-500">{mocking ? 'Waiting for the response' : 'Send the request to see what your frontend would get'}</span>}
+              {answer ? <JsonStream key={run} data={answer.data} delay={350} /> : <span className="whitespace-normal font-sans text-gray-500">{mocking ? 'Waiting for the response' : 'Send the request to see what your frontend would get'}</span>}
             </pre>
           </section>
         </div>

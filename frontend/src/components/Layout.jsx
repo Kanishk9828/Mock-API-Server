@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, NavLink, Navigate, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../lib/api';
 import { Braces, FolderOpen, LogOut, Menu, PenLine, Plus, Upload, X } from 'lucide-react';
@@ -15,6 +15,7 @@ const LINKS = [
 export default function Layout() {
   const { user, logout, isAuthenticated } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
   const [ai, setAi] = useState(null);
 
@@ -68,7 +69,7 @@ export default function Layout() {
       </aside>
 
       <main className="min-w-0 px-4 py-8 lg:px-8">
-        <div className="mx-auto max-w-[1200px]"><Outlet /></div>
+        <div key={pathname} className="page-in mx-auto max-w-[1200px]"><Outlet /></div>
       </main>
     </div>
   );
