@@ -2,7 +2,7 @@ import enum
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from sqlalchemy import Column, String, Integer, ForeignKey, Boolean, DateTime, JSON, Index
+from sqlalchemy import Date, Column, String, Integer, ForeignKey, Boolean, DateTime, JSON, Index
 from sqlalchemy import Enum as PgEnum
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
@@ -135,3 +135,12 @@ class SchemaVersion(Base):
     created_by = Column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="SET NULL"), nullable=True)
 
     module = relationship("Module", back_populates="schema_versions")
+
+
+class AIUsage(Base):
+    """AI calls per day. `who` is a user id, or "site" for everyone together."""
+    __tablename__ = "ai_usage"
+
+    day = Column(Date, primary_key=True)
+    who = Column(String, primary_key=True)
+    calls = Column(Integer, nullable=False, default=0)

@@ -31,7 +31,7 @@ export default function ConfirmModal({ isOpen, title, message, confirmLabel = 'C
             <AlertTriangle className="w-5 h-5" />
           </div>
           <div className="flex-1">
-            <h3 className="text-lg font-semibold text-white mb-1">{title}</h3>
+            <h3 className="text-lg font-medium text-white mb-1">{title}</h3>
             <p className="text-sm text-gray-400 mb-6">{message}</p>
             <div className="flex gap-3 justify-end">
               <button

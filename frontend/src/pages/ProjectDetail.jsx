@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import api from '../lib/api';
-import { Box, Trash2, Pencil, ArrowLeft, Users, Download } from 'lucide-react';
+import { Trash2, Pencil, ArrowLeft, Users, Download } from 'lucide-react';
 import ConfirmModal from '../components/ConfirmModal';
 import CopyButton from '../components/CopyButton';
+import Route from '../components/Route';
 import toast from 'react-hot-toast';
+import { errorText, mockUrl } from '../lib/api';
 
 export default function ProjectDetail() {
   const { projectName } = useParams();
@@ -32,7 +34,7 @@ export default function ProjectDetail() {
       toast.success('Project deleted');
       navigate('/');
     } catch (err) {
-      toast.error(err.response?.data?.detail || 'Delete failed');
+      toast.error(errorText(err, 'Delete failed'));
     } finally {
       setActionLoading(false);
       setDeleteModal({ open: false, type: null, name: null });
@@ -48,7 +50,7 @@ export default function ProjectDetail() {
       toast.success('Project renamed');
       navigate(`/project/${newName.trim()}`);
     } catch (err) {
-      toast.error(err.response?.data?.detail || 'Rename failed');
+      toast.error(errorText(err, 'Rename failed'));
     } finally {
       setActionLoading(false);
     }
@@ -58,10 +60,10 @@ export default function ProjectDetail() {
     setActionLoading(true);
     try {
       await api.delete(`/project/${projectName}/module/${deleteModal.name}`);
-      toast.success('Module deleted');
+      toast.success('Endpoint deleted');
       fetchProject();
     } catch (err) {
-      toast.error(err.response?.data?.detail || 'Delete failed');
+      toast.error(errorText(err, 'Delete failed'));
     } finally {
       setActionLoading(false);
       setDeleteModal({ open: false, type: null, name: null });
@@ -71,8 +73,8 @@ export default function ProjectDetail() {
   if (loading) {
     return (
       <div className="text-center py-20">
-        <div className="inline-block w-8 h-8 border-2 border-violet-500 border-t-transparent rounded-full animate-spin mb-4" />
-        <p className="text-gray-400">Loading...</p>
+        <div className="inline-block w-8 h-8 border-2 border-violet-500 border-t-transparent rounded-full motion-safe:animate-spin mb-4" />
+        <p className="text-gray-400">Loading</p>
       </div>
     );
   }
@@ -81,7 +83,7 @@ export default function ProjectDetail() {
   return (
     <div>
       <Link to="/" className="inline-flex items-center gap-1 text-sm text-gray-400 hover:text-white mb-6 transition-colors">
-        <ArrowLeft className="w-4 h-4" /> Back to Projects
+        <ArrowLeft className="w-4 h-4" /> Projects
       </Link>
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
@@ -94,13 +96,13 @@ export default function ProjectDetail() {
                 className="px-3 py-1.5 bg-gray-800 border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-violet-500"
                 autoFocus
               />
-              <button type="submit" disabled={actionLoading} className="px-3 py-1.5 bg-violet-600 text-white text-sm rounded-lg disabled:opacity-50">Save</button>
+              <button type="submit" disabled={actionLoading} className="px-3 py-1.5 bg-accent text-accent-ink text-sm rounded-lg disabled:opacity-50">Save</button>
               <button type="button" onClick={() => setRenaming(false)} className="px-3 py-1.5 text-gray-400 text-sm">Cancel</button>
             </form>
           ) : (
-            <h1 className="text-2xl font-bold text-white">{project.project_name}</h1>
+            <h1 className="text-2xl font-medium text-white">{project.project_name}</h1>
           )}
-          <p className="text-sm text-gray-500 mt-1">Role: {project.role}</p>
+          <p className="text-sm text-gray-500 mt-1">You are {project.role} here</p>
         </div>
         {project.role === 'admin' && (
           <div className="flex flex-wrap gap-2">
@@ -118,7 +120,7 @@ export default function ProjectDetail() {
                   toast.success('OpenAPI spec downloaded');
                 } catch { toast.error('Export failed'); }
               }}
-              className="flex items-center gap-1 px-3 py-2 text-sm bg-green-900/50 hover:bg-green-800/50 text-green-300 rounded-lg transition-colors"
+              className="flex items-center gap-1 px-3 py-2 text-sm bg-gray-800 hover:bg-gray-700 text-white rounded-lg transition-colors"
             >
               <Download className="w-3.5 h-3.5" /> Export OpenAPI
             </button>
@@ -145,7 +147,7 @@ export default function ProjectDetail() {
       </div>
 
       {project.modules?.length === 0 ? (
-        <div className="text-center py-16 text-gray-500">No modules in this project</div>
+        <div className="text-center py-16 text-gray-500">No endpoints in this project yet</div>
       ) : (
         <div className="grid gap-3">
           {project.modules?.map((mod) => (
@@ -154,18 +156,16 @@ export default function ProjectDetail() {
                 to={`/project/${projectName}/module/${mod.module_name}`}
                 className="flex items-center gap-3 flex-1 min-w-0"
               >
-                <Box className="w-5 h-5 text-violet-400 flex-shrink-0" />
-                <div className="min-w-0 flex-1">
-                  <h3 className="font-medium text-white">{mod.module_name}</h3>
-                  <p className="text-xs text-gray-500">Created: {new Date(mod.created_at).toLocaleDateString()}</p>
-                </div>
+                <Route endpoint={mod.module_name} className="flex-1" />
+                <span className="hidden text-[13px] text-gray-500 sm:block">{new Date(mod.created_at).toLocaleDateString()}</span>
               </Link>
               <div className="flex items-center gap-2 ml-2">
-                <CopyButton text={`/mockserver/mock/${projectName}/${mod.module_name}`} />
+                <CopyButton text={mockUrl(projectName, mod.module_name)} />
                 {project.role === 'admin' && (
                   <button
                     onClick={() => setDeleteModal({ open: true, type: 'module', name: mod.module_name })}
-                    className="p-2 text-gray-500 hover:text-red-400 transition-colors"
+                    aria-label={`Delete ${mod.module_name}`}
+                    className="grid h-11 w-11 place-items-center rounded-lg text-gray-500 transition-colors hover:text-red-400 lg:h-9 lg:w-9"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -178,11 +178,11 @@ export default function ProjectDetail() {
 
       <ConfirmModal
         isOpen={deleteModal.open}
-        title={deleteModal.type === 'project' ? 'Delete Project' : 'Delete Module'}
+        title={deleteModal.type === 'project' ? 'Delete project' : 'Delete endpoint'}
         message={
           deleteModal.type === 'project'
-            ? `Are you sure you want to delete "${projectName}" and all its modules? This cannot be undone.`
-            : `Are you sure you want to delete module "${deleteModal.name}"? This cannot be undone.`
+            ? `Are you sure you want to delete "${projectName}" and all its endpoints? This cannot be undone.`
+            : `Are you sure you want to delete endpoint "${deleteModal.name}"? This cannot be undone.`
         }
         confirmLabel="Delete"
         onConfirm={deleteModal.type === 'project' ? handleDelete : handleDeleteModule}

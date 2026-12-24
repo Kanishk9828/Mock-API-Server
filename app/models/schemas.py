@@ -59,6 +59,8 @@ class RegisterRequest(BaseModel):
     def validate_names(cls, v):
         if len(v) < 1 or len(v) > 100:
             raise ValueError("Name must be between 1 and 100 characters")
+        if "/" in v or "?" in v or "#" in v:
+            raise ValueError("Names are part of the URL, so they cannot contain / ? or #")
         return v.strip()
 
 

@@ -14,7 +14,7 @@ if not SECRET_KEY and os.getenv("DATABASE_URL"):  # derive one from the (secret)
 if not SECRET_KEY:
     raise RuntimeError("SECRET_KEY is not set")
 ALGORITHM = os.getenv("ALGORITHM", "HS256")
-ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", 60))
+ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", 7 * 24 * 60))
 
 
 def create_access_token(user_id: str, email: str):

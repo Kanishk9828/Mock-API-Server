@@ -5,6 +5,7 @@ import { Upload, CheckCircle, AlertCircle } from 'lucide-react';
 import JsonEditor from '../components/JsonEditor';
 import CopyButton from '../components/CopyButton';
 import toast from 'react-hot-toast';
+import { errorText } from '../lib/api';
 
 const SAMPLE_SPEC = `{
   "openapi": "3.0.3",
@@ -74,9 +75,9 @@ export default function OpenAPIImport() {
       if (projectName.trim()) body.project_name = projectName.trim();
       const res = await api.post('/import/openapi', body);
       setResult(res.data);
-      toast.success(`${res.data.registered?.length || 0} endpoints imported!`);
+      toast.success(`${res.data.registered?.length || 0} endpoints imported`);
     } catch (err) {
-      toast.error(err.response?.data?.detail || 'Import failed');
+      toast.error(errorText(err, 'Import failed'));
     } finally {
       setLoading(false);
     }
@@ -84,15 +85,10 @@ export default function OpenAPIImport() {
 
   return (
     <div className="max-w-3xl mx-auto">
-      <div className="flex items-center gap-3 mb-6">
-        <div className="w-10 h-10 rounded-lg bg-violet-500/10 flex items-center justify-center">
-          <Upload className="w-5 h-5 text-violet-400" />
-        </div>
-        <div>
-          <h1 className="text-2xl font-bold text-white">Import OpenAPI Spec</h1>
+      <div className="mb-6">
+          <h1 className="text-2xl font-medium text-white">Import OpenAPI Spec</h1>
           <p className="text-sm text-gray-400">Upload an OpenAPI/Swagger spec to auto-register all endpoints</p>
         </div>
-      </div>
 
       <form onSubmit={handleImport} className="space-y-4 mb-8">
         <div>
@@ -116,7 +112,7 @@ export default function OpenAPIImport() {
                 type="file"
                 accept=".json,.yaml,.yml"
                 onChange={handleFileUpload}
-                className="block mx-auto text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:bg-violet-600 file:text-white hover:file:bg-violet-500"
+                className="block mx-auto text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:bg-accent file:text-white hover:file:bg-violet-500"
               />
             </div>
           ) : (
@@ -127,7 +123,7 @@ export default function OpenAPIImport() {
           )}
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-300 mb-1">Project Name (optional)</label>
+          <label className="block text-sm font-medium text-gray-300 mb-1">Project name (optional)</label>
           <input
             value={projectName}
             onChange={(e) => setProjectName(e.target.value)}
@@ -139,7 +135,7 @@ export default function OpenAPIImport() {
         <button
           type="submit"
           disabled={loading || !isValidJson()}
-          className="flex items-center gap-2 px-6 py-2.5 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white font-medium rounded-lg transition-colors"
+          className="flex items-center gap-2 px-6 py-2.5 bg-accent hover:bg-accent-hi disabled:opacity-50 text-accent-ink font-medium rounded-lg transition-colors"
         >
           {loading ? (
             <>
@@ -158,7 +154,7 @@ export default function OpenAPIImport() {
       {result && (
         <div className="space-y-4">
           <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
-            <h2 className="text-lg font-semibold text-white mb-1">{result.project_name}</h2>
+            <h2 className="text-lg font-medium text-white mb-1">{result.project_name}</h2>
             <p className="text-sm text-green-400">{result.message}</p>
           </div>
 
@@ -167,7 +163,7 @@ export default function OpenAPIImport() {
               <div className="flex items-center gap-2 mb-1">
                 <CheckCircle className="w-4 h-4 text-green-400" />
                 <span className="font-medium text-white">{ep.module_name}</span>
-                <span className="text-xs bg-violet-900/50 text-violet-300 px-2 py-0.5 rounded">{ep.method}</span>
+                <span className="text-xs font-mono text-gray-500">{ep.method}</span>
               </div>
               <div className="flex items-center gap-2">
                 <p className="text-xs text-gray-500">Mock URL: <code className="text-violet-400">{ep.mock_url}</code></p>
@@ -192,7 +188,7 @@ export default function OpenAPIImport() {
             onClick={() => navigate(`/project/${result.project_name}`)}
             className="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-white text-sm rounded-lg transition-colors"
           >
-            View Project
+            Open project
           </button>
         </div>
       )}

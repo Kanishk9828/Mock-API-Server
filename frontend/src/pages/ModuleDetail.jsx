@@ -1,20 +1,25 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import api from '../lib/api';
-import { ArrowLeft, Play, Clock, GitBranch, RotateCcw, Save, AlertTriangle, Shield } from 'lucide-react';
+import { ArrowLeft, RotateCcw, Save } from 'lucide-react';
 import JsonEditor from '../components/JsonEditor';
 import CopyButton from '../components/CopyButton';
 import ConfirmModal from '../components/ConfirmModal';
 import Pagination from '../components/Pagination';
 import toast from 'react-hot-toast';
+import { errorText, mockUrl } from '../lib/api';
+import Route from '../components/Route';
 
 const HISTORY_PER_PAGE = 10;
+const STATUS = [[200, 'OK'], [400, 'Bad request'], [401, 'Unauthorized'], [403, 'Forbidden'], [404, 'Not found'], [409, 'Conflict'], [422, 'Unprocessable'], [500, 'Server error'], [502, 'Bad gateway'], [503, 'Unavailable']];
+
+const safeParse = (text) => { try { return JSON.parse(text); } catch { return {}; } };
 
 export default function ModuleDetail() {
   const { projectName, moduleName } = useParams();
   const [module, setModule] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState('schema');
+  const [tab, setTab] = useState('mock');
 
   // Schema editors
   const [schemaText, setSchemaText] = useState('');
@@ -35,7 +40,11 @@ export default function ModuleDetail() {
   const [versions, setVersions] = useState([]);
   const [rollbackModal, setRollbackModal] = useState({ open: false, version: null });
 
-  const mockUrl = `/mockserver/mock/${projectName}/${moduleName}`;
+  const url = mockUrl(projectName, moduleName);
+  const curl = `curl -X POST '${url}' \\
+  -H 'Authorization: Bearer ${localStorage.getItem('token')}' \\
+  -H 'Content-Type: application/json' \\
+  -d '${JSON.stringify({ status_code: mockStatusCode, input: safeParse(mockInput) }).replaceAll("'", "'\\''")}'`;
 
   const fetchModule = () => {
     api.get(`/project/${projectName}/module/${moduleName}`)
@@ -45,7 +54,7 @@ export default function ModuleDetail() {
         setErrorSchemasText(JSON.stringify(res.data.error_schemas || {}, null, 2));
         setRequestSchemaText(JSON.stringify(res.data.request_schema || {}, null, 2));
       })
-      .catch(() => toast.error('Failed to load module'))
+      .catch(() => toast.error('Could not load this endpoint'))
       .finally(() => setLoading(false));
   };
 
@@ -82,7 +91,7 @@ export default function ModuleDetail() {
       if (err instanceof SyntaxError) {
         toast.error('Invalid JSON');
       } else {
-        toast.error(err.response?.data?.detail || 'Update failed');
+        toast.error(errorText(err, 'Update failed'));
       }
     } finally {
       setSaving(false);
@@ -99,7 +108,8 @@ export default function ModuleDetail() {
         status_code: mockStatusCode,
         input,
       });
-      setMockResult({ data: res.data, status: mockStatusCode });
+      setMockResult({ data: res.data, status: mockStatusCode, source: res.headers['x-mock-source'] });
+      window.dispatchEvent(new Event('ai-used'));
     } catch (err) {
       if (err instanceof SyntaxError) {
         toast.error('Invalid JSON input');
@@ -124,7 +134,7 @@ export default function ModuleDetail() {
       fetchModule();
       setTab('schema');
     } catch (err) {
-      toast.error(err.response?.data?.detail || 'Rollback failed');
+      toast.error(errorText(err, 'Rollback failed'));
     } finally {
       setRollbackModal({ open: false, version: null });
     }
@@ -133,23 +143,24 @@ export default function ModuleDetail() {
   if (loading) {
     return (
       <div className="text-center py-20">
-        <div className="inline-block w-8 h-8 border-2 border-violet-500 border-t-transparent rounded-full animate-spin mb-4" />
-        <p className="text-gray-400">Loading...</p>
+        <div className="inline-block w-8 h-8 border-2 border-violet-500 border-t-transparent rounded-full motion-safe:animate-spin mb-4" />
+        <p className="text-gray-400">Loading</p>
       </div>
     );
   }
-  if (!module) return <div className="text-center py-20 text-gray-400">Module not found</div>;
+  if (!module) return <div className="text-center py-20 text-gray-400">Endpoint not found</div>;
 
-  const hasErrorSchemas = module.error_schemas && Object.keys(module.error_schemas).length > 0;
+  const answer = mockResult || mockError;
   const hasRequestSchema = module.request_schema && Object.keys(module.request_schema).length > 0;
 
+  const errorCount = Object.keys(module.error_schemas || {}).length;
   const tabs = [
-    { id: 'schema', label: 'Response Schema', icon: <GitBranch className="w-4 h-4" /> },
-    { id: 'errors', label: `Error Schemas${hasErrorSchemas ? ` (${Object.keys(module.error_schemas).length})` : ''}`, icon: <AlertTriangle className="w-4 h-4" /> },
-    { id: 'request', label: `Request Schema${hasRequestSchema ? ' ✓' : ''}`, icon: <Shield className="w-4 h-4" /> },
-    { id: 'mock', label: 'Mock Tester', icon: <Play className="w-4 h-4" /> },
-    { id: 'history', label: 'History', icon: <Clock className="w-4 h-4" /> },
-    { id: 'versions', label: 'Versions', icon: <RotateCcw className="w-4 h-4" /> },
+    ['mock', 'Try it'],
+    ['schema', 'Response'],
+    ['request', hasRequestSchema ? 'Request rules (on)' : 'Request rules'],
+    ['errors', errorCount ? `Errors (${errorCount})` : 'Errors'],
+    ['history', 'History'],
+    ['versions', 'Versions'],
   ];
 
   const paginatedHistory = history.slice(
@@ -164,26 +175,22 @@ export default function ModuleDetail() {
         <ArrowLeft className="w-4 h-4" /> Back to {projectName}
       </Link>
 
-      <h1 className="text-2xl font-bold text-white mb-1">{moduleName}</h1>
-      <div className="flex items-center gap-2 mb-6">
-        <p className="text-sm text-gray-500">
-          Mock URL: <code className="text-violet-400">{mockUrl}</code>
-        </p>
-        <CopyButton text={mockUrl} />
+      <h1 className="mb-2 text-[28px] leading-8 font-medium text-white">{moduleName}</h1>
+      <div className="mb-8 flex items-center gap-3">
+        <Route project={projectName} endpoint={moduleName} />
+        <CopyButton text={url} label="Copy URL" />
       </div>
 
-      <div className="flex gap-1 mb-6 border-b border-gray-800 overflow-x-auto">
-        {tabs.map((t) => (
+      <div role="tablist" className="mb-6 flex gap-1 overflow-x-auto border-b border-gray-800">
+        {tabs.map(([id, text]) => (
           <button
-            key={t.id}
-            onClick={() => setTab(t.id)}
-            className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
-              tab === t.id
-                ? 'border-violet-500 text-white'
-                : 'border-transparent text-gray-400 hover:text-gray-200'
-            }`}
+            key={id}
+            role="tab"
+            aria-selected={tab === id}
+            onClick={() => setTab(id)}
+            className={`-mb-px h-11 whitespace-nowrap border-b-2 px-3 text-sm transition-colors ${tab === id ? 'border-accent text-white' : 'border-transparent text-gray-400 hover:text-gray-200'}`}
           >
-            {t.icon} {t.label}
+            {text}
           </button>
         ))}
       </div>
@@ -191,14 +198,14 @@ export default function ModuleDetail() {
       {/* Response Schema Tab */}
       {tab === 'schema' && (
         <div>
-          <p className="text-sm text-gray-500 mb-3">The main response schema for status code 200. LLM generates data matching this structure.</p>
+          <p className="text-sm text-gray-500 mb-3">What a successful response looks like. Every mock follows this shape.</p>
           <JsonEditor value={schemaText} onChange={setSchemaText} minHeight="400px" />
           <button
             onClick={handleSaveSchema}
             disabled={saving}
-            className="mt-3 flex items-center gap-1.5 px-4 py-2 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white text-sm rounded-lg transition-colors"
+            className="mt-3 flex items-center gap-1.5 px-4 py-2 bg-accent hover:bg-accent-hi disabled:opacity-50 text-accent-ink text-sm rounded-lg transition-colors"
           >
-            <Save className="w-4 h-4" /> {saving ? 'Saving...' : 'Save Response Schema'}
+            <Save className="w-4 h-4" /> {saving ? 'Saving' : 'Save'}
           </button>
         </div>
       )}
@@ -207,7 +214,7 @@ export default function ModuleDetail() {
       {tab === 'errors' && (
         <div>
           <p className="text-sm text-gray-500 mb-3">
-            Define response schemas per error status code. When mocking with that code, LLM generates data from the error schema instead of returning a generic message.
+            Give an error code its own shape. Codes without one answer with a standard message.
           </p>
           <p className="text-xs text-gray-600 mb-3 bg-gray-900 border border-gray-800 rounded-lg px-3 py-2">
             Format: <code>{`{"400": {"error": {"type":"string"}, "message": {"type":"string"}}, "404": {...}}`}</code>
@@ -216,9 +223,9 @@ export default function ModuleDetail() {
           <button
             onClick={handleSaveSchema}
             disabled={saving}
-            className="mt-3 flex items-center gap-1.5 px-4 py-2 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white text-sm rounded-lg transition-colors"
+            className="mt-3 flex items-center gap-1.5 px-4 py-2 bg-accent hover:bg-accent-hi disabled:opacity-50 text-accent-ink text-sm rounded-lg transition-colors"
           >
-            <Save className="w-4 h-4" /> {saving ? 'Saving...' : 'Save Error Schemas'}
+            <Save className="w-4 h-4" /> {saving ? 'Saving' : 'Save'}
           </button>
         </div>
       )}
@@ -227,93 +234,65 @@ export default function ModuleDetail() {
       {tab === 'request' && (
         <div>
           <p className="text-sm text-gray-500 mb-3">
-            Define the expected input schema. When set, mock requests are validated against this schema — invalid requests are rejected with helpful error messages.
+            Describe what a valid request contains. Requests that break these rules are rejected with a reason.
           </p>
           <p className="text-xs text-gray-600 mb-3 bg-gray-900 border border-gray-800 rounded-lg px-3 py-2">
             Format: <code>{`{"required": ["userId"], "properties": {"userId": {"type": "string"}, "limit": {"type": "number"}}}`}</code>
-            — or use the same field format as response schemas. Set to <code>{`{}`}</code> to disable validation.
+            You can also use the same format as response schemas. Set to <code>{`{}`}</code> to accept anything.
           </p>
           <JsonEditor value={requestSchemaText} onChange={setRequestSchemaText} minHeight="300px" />
           <button
             onClick={handleSaveSchema}
             disabled={saving}
-            className="mt-3 flex items-center gap-1.5 px-4 py-2 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white text-sm rounded-lg transition-colors"
+            className="mt-3 flex items-center gap-1.5 px-4 py-2 bg-accent hover:bg-accent-hi disabled:opacity-50 text-accent-ink text-sm rounded-lg transition-colors"
           >
-            <Save className="w-4 h-4" /> {saving ? 'Saving...' : 'Save Request Schema'}
+            <Save className="w-4 h-4" /> {saving ? 'Saving' : 'Save'}
           </button>
         </div>
       )}
 
       {/* Mock Tester Tab */}
       {tab === 'mock' && (
-        <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row gap-4">
-            <div className="flex-1">
-              <label className="block text-sm font-medium text-gray-300 mb-2">Request Input (JSON)</label>
-              <JsonEditor value={mockInput} onChange={setMockInput} minHeight="180px" />
+        <div className="grid gap-6 lg:grid-cols-2">
+          <section className="min-w-0">
+            <div className="mb-2 flex h-9 items-center justify-between gap-3">
+              <h2 className="text-sm font-medium text-gray-300">Request</h2>
+              <CopyButton text={curl} label="Copy as cURL" title="Includes your login token, so do not share it" />
             </div>
-            <div className="sm:w-48">
-              <label className="block text-sm font-medium text-gray-300 mb-2">Status Code</label>
+            <JsonEditor value={mockInput} onChange={setMockInput} minHeight="240px" />
+            <div className="mt-4 flex flex-wrap items-center gap-3">
               <select
+                aria-label="Status code to return"
                 value={mockStatusCode}
                 onChange={(e) => setMockStatusCode(Number(e.target.value))}
-                className="w-full px-3 py-2 bg-gray-900 border border-gray-800 rounded-lg text-white text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
+                className="h-11 rounded-lg border border-gray-700 bg-gray-900 px-3 text-sm text-white lg:h-9"
               >
-                <option value={200}>200 - OK</option>
-                <option value={400}>400 - Bad Request</option>
-                <option value={401}>401 - Unauthorized</option>
-                <option value={403}>403 - Forbidden</option>
-                <option value={404}>404 - Not Found</option>
-                <option value={409}>409 - Conflict</option>
-                <option value={422}>422 - Unprocessable</option>
-                <option value={500}>500 - Server Error</option>
-                <option value={502}>502 - Bad Gateway</option>
-                <option value={503}>503 - Unavailable</option>
+                {STATUS.map(([code, name]) => <option key={code} value={code}>{code} {name}</option>)}
               </select>
-              <p className="mt-2 text-xs text-gray-500">
-                {mockStatusCode === 200
-                  ? 'Calls Claude AI with response schema + validation.'
-                  : hasErrorSchemas && module.error_schemas[String(mockStatusCode)]
-                    ? 'Error schema defined — LLM will generate error response.'
-                    : 'No error schema — returns default error message.'}
-              </p>
+              <button onClick={handleMock} disabled={mocking} className="h-11 rounded-lg bg-accent px-5 text-sm font-medium text-accent-ink transition-colors hover:bg-accent-hi disabled:opacity-60 lg:h-9">
+                {mocking ? 'Sending' : 'Send request'}
+              </button>
             </div>
-          </div>
-          <button
-            onClick={handleMock}
-            disabled={mocking}
-            className="flex items-center gap-1.5 px-4 py-2 bg-green-600 hover:bg-green-500 disabled:opacity-50 text-white text-sm rounded-lg transition-colors"
-          >
-            <Play className="w-4 h-4" /> {mocking ? 'Generating...' : 'Generate Mock'}
-          </button>
-          {mockResult && (
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-2">
-                  <label className="text-sm font-medium text-gray-300">Mock Response</label>
-                  <span className="text-xs font-medium px-2 py-0.5 rounded bg-green-900/50 text-green-300">{mockResult.status}</span>
-                </div>
-                <CopyButton text={JSON.stringify(mockResult.data, null, 2)} />
-              </div>
-              <pre className="p-4 bg-gray-900 border border-gray-800 rounded-xl text-sm text-green-300 font-mono overflow-x-auto max-h-[500px] overflow-y-auto">
-                {JSON.stringify(mockResult.data, null, 2)}
-              </pre>
+            <p className="mt-3 text-[13px] leading-5 text-gray-500">
+              {mockStatusCode === 200 ? 'Answers with data that fits your response schema.'
+                : module.error_schemas?.[String(mockStatusCode)] ? 'Answers with data that fits your schema for this error.'
+                : 'No schema for this error yet, so it answers with a standard message.'}
+            </p>
+          </section>
+
+          <section aria-live="polite" className="min-w-0">
+            <div className="mb-2 flex h-9 items-center justify-between gap-3">
+              <h2 className="flex items-baseline gap-3 text-sm font-medium text-gray-300">
+                Response
+                {answer && <span className={`font-mono text-[13px] ${answer.status < 400 ? 'text-accent' : 'text-red-400'}`}>{answer.status}</span>}
+                {answer?.source && <span className="text-[13px] font-normal text-gray-500">{answer.source === 'ai' ? 'written by AI' : 'generated from the schema'}</span>}
+              </h2>
+              {answer && <CopyButton text={JSON.stringify(answer.data, null, 2)} />}
             </div>
-          )}
-          {mockError && (
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-2">
-                  <label className="text-sm font-medium text-gray-300">Error Response</label>
-                  <span className="text-xs font-medium px-2 py-0.5 rounded bg-red-900/50 text-red-300">{mockError.status}</span>
-                </div>
-                <CopyButton text={JSON.stringify(mockError.data, null, 2)} />
-              </div>
-              <pre className="p-4 bg-gray-900 border border-red-900/50 rounded-xl text-sm text-red-300 font-mono overflow-x-auto max-h-[500px] overflow-y-auto">
-                {JSON.stringify(mockError.data, null, 2)}
-              </pre>
-            </div>
-          )}
+            <pre className="min-h-[240px] max-h-[560px] overflow-auto rounded-xl border border-gray-800 bg-[#0f0f10] p-4 font-mono text-[13px] leading-6 text-gray-200">
+              {answer ? JSON.stringify(answer.data, null, 2) : <span className="whitespace-normal font-sans text-gray-500">{mocking ? 'Waiting for the response' : 'Send the request to see what your frontend would get'}</span>}
+            </pre>
+          </section>
         </div>
       )}
 
@@ -321,7 +300,7 @@ export default function ModuleDetail() {
       {tab === 'history' && (
         <div className="space-y-3">
           {history.length === 0 ? (
-            <p className="text-gray-500 text-center py-10">No mock response history yet</p>
+            <p className="text-gray-500 text-center py-10">No requests yet. Send one from Try it.</p>
           ) : (
             <>
               {paginatedHistory.map((entry, i) => (
@@ -365,9 +344,9 @@ export default function ModuleDetail() {
                     <span className="text-xs text-gray-500">{new Date(v.created_at).toLocaleString()}</span>
                     <button
                       onClick={() => setRollbackModal({ open: true, version: v.version_number })}
-                      className="flex items-center gap-1 px-2 py-1 text-xs bg-amber-900/50 hover:bg-amber-800/50 text-amber-300 rounded transition-colors"
+                      className="flex items-center gap-1 px-2 py-1 text-xs rounded-lg border border-gray-700 text-gray-200 hover:bg-gray-800 transition-colors"
                     >
-                      <RotateCcw className="w-3 h-3" /> Rollback
+                      <RotateCcw className="w-3 h-3" /> Go back to this
                     </button>
                   </div>
                 </div>
@@ -385,9 +364,9 @@ export default function ModuleDetail() {
 
       <ConfirmModal
         isOpen={rollbackModal.open}
-        title="Rollback Schema"
-        message={`Are you sure you want to rollback to version ${rollbackModal.version}? The current schema will be saved as a new version.`}
-        confirmLabel="Rollback"
+        title="Go back to this version"
+        message={`Go back to version ${rollbackModal.version}? The current schema will be saved as a new version.`}
+        confirmLabel="Go back"
         variant="warning"
         onConfirm={handleRollback}
         onCancel={() => setRollbackModal({ open: false, version: null })}

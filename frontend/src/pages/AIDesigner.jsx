@@ -1,15 +1,17 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import api from '../lib/api';
-import { Sparkles, CheckCircle, AlertCircle } from 'lucide-react';
+import { CheckCircle, AlertCircle } from 'lucide-react';
 import CopyButton from '../components/CopyButton';
 import toast from 'react-hot-toast';
+import { errorText, mockUrl } from '../lib/api';
 
 export default function AIDesigner() {
   const [description, setDescription] = useState('');
   const [projectName, setProjectName] = useState('');
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
+  const [unavailable, setUnavailable] = useState('');
   const navigate = useNavigate();
 
   const handleGenerate = async (e) => {
@@ -20,34 +22,32 @@ export default function AIDesigner() {
     }
     setLoading(true);
     setResult(null);
+    setUnavailable('');
     try {
       const body = { description };
       if (projectName.trim()) body.project_name = projectName.trim();
       const res = await api.post('/generate-api', body);
       setResult(res.data);
-      toast.success(`${res.data.endpoints?.length || 0} endpoints generated!`);
+      toast.success(`${res.data.endpoints?.length || 0} endpoints created`);
     } catch (err) {
-      toast.error(err.response?.data?.detail || 'Generation failed');
+      if (err.response?.status === 503) setUnavailable(errorText(err, 'The AI is not available right now.'));
+      else toast.error(errorText(err, 'Could not design this API. Try again.'));
     } finally {
       setLoading(false);
+      window.dispatchEvent(new Event('ai-used'));
     }
   };
 
   return (
-    <div className="max-w-3xl mx-auto">
-      <div className="flex items-center gap-3 mb-6">
-        <div className="w-10 h-10 rounded-lg bg-violet-500/10 flex items-center justify-center">
-          <Sparkles className="w-5 h-5 text-violet-400" />
+    <div className="max-w-3xl">
+      <div className="mb-6">
+          <h1 className="text-2xl font-medium text-white">Design an API</h1>
+          <p className="text-sm text-gray-400">Describe what you need. The AI drafts the endpoints and sets them up as mocks.</p>
         </div>
-        <div>
-          <h1 className="text-2xl font-bold text-white">AI API Designer</h1>
-          <p className="text-sm text-gray-400">Describe your API in plain English and let AI design it</p>
-        </div>
-      </div>
 
       <form onSubmit={handleGenerate} className="space-y-4 mb-8">
         <div>
-          <label className="block text-sm font-medium text-gray-300 mb-1">API Description</label>
+          <label className="block text-sm font-medium text-gray-300 mb-1">Description</label>
           <textarea
             value={description}
             onChange={(e) => setDescription(e.target.value)}
@@ -60,38 +60,43 @@ export default function AIDesigner() {
           <p className="mt-1 text-xs text-gray-600">{description.length}/2000</p>
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-300 mb-1">Project Name (optional)</label>
+          <label className="block text-sm font-medium text-gray-300 mb-1">Project name (optional)</label>
           <input
             value={projectName}
             onChange={(e) => setProjectName(e.target.value)}
             maxLength={100}
-            placeholder="Leave blank for AI-generated name"
+            placeholder="Leave blank to let the AI name it"
             className="w-full px-3 py-2 bg-gray-900 border border-gray-800 rounded-lg text-white placeholder-gray-600 focus:outline-none focus:ring-2 focus:ring-violet-500"
           />
         </div>
         <button
           type="submit"
           disabled={loading || !description.trim()}
-          className="flex items-center gap-2 px-6 py-2.5 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white font-medium rounded-lg transition-colors"
+          className="flex items-center gap-2 px-6 py-2.5 bg-accent hover:bg-accent-hi disabled:opacity-50 text-accent-ink font-medium rounded-lg transition-colors"
         >
           {loading ? (
             <>
               <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-              Designing API...
+              Designing
             </>
           ) : (
             <>
-              <Sparkles className="w-4 h-4" />
-              Generate API
+              Design API
             </>
           )}
         </button>
       </form>
 
+      {unavailable && (
+        <div role="alert" className="rounded-xl border border-gray-800 bg-gray-900 p-5 text-sm leading-6 text-gray-300">
+          {unavailable} <Link to="/register" className="text-accent underline underline-offset-4">Open the templates</Link>
+        </div>
+      )}
+
       {result && (
         <div className="space-y-4">
           <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
-            <h2 className="text-lg font-semibold text-white mb-1">{result.project_name}</h2>
+            <h2 className="text-lg font-medium text-white mb-1">{result.project_name}</h2>
             <p className="text-sm text-gray-400 mb-3">{result.description}</p>
             <p className="text-sm text-green-400">{result.message}</p>
           </div>
@@ -101,21 +106,21 @@ export default function AIDesigner() {
               <div className="flex items-center gap-2 mb-2">
                 <CheckCircle className="w-4 h-4 text-green-400" />
                 <span className="font-medium text-white">{ep.module_name}</span>
-                <span className="text-xs bg-violet-900/50 text-violet-300 px-2 py-0.5 rounded">{ep.method}</span>
+                <span className="text-xs font-mono text-gray-500">{ep.method}</span>
               </div>
               <p className="text-sm text-gray-400 mb-2">{ep.description}</p>
               <div className="flex items-center gap-2 mb-2">
                 <p className="text-xs text-gray-500">
                   Mock URL: <code className="text-violet-400">{ep.mock_url}</code>
                 </p>
-                <CopyButton text={ep.mock_url} />
+                <CopyButton text={mockUrl(result.project_name, ep.module_name)} />
               </div>
               <details className="text-sm">
-                <summary className="text-gray-400 cursor-pointer hover:text-gray-200">View schema & sample input</summary>
+                <summary className="text-gray-400 cursor-pointer hover:text-gray-200">Schema and sample request</summary>
                 <div className="mt-2 grid gap-2 sm:grid-cols-2">
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <p className="text-xs text-gray-500">Response Schema</p>
+                      <p className="text-xs text-gray-500">Response schema</p>
                       <CopyButton text={JSON.stringify(ep.response_schema, null, 2)} />
                     </div>
                     <pre className="p-3 bg-gray-950 rounded-lg text-sm text-gray-300 font-mono overflow-x-auto max-h-[300px] overflow-y-auto">
@@ -124,7 +129,7 @@ export default function AIDesigner() {
                   </div>
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <p className="text-xs text-gray-500">Sample Input</p>
+                      <p className="text-xs text-gray-500">Sample request</p>
                       <CopyButton text={JSON.stringify(ep.sample_input, null, 2)} />
                     </div>
                     <pre className="p-3 bg-gray-950 rounded-lg text-sm text-gray-300 font-mono overflow-x-auto max-h-[300px] overflow-y-auto">
@@ -152,7 +157,7 @@ export default function AIDesigner() {
             onClick={() => navigate(`/project/${result.project_name}`)}
             className="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-white text-sm rounded-lg transition-colors"
           >
-            View Project
+            Open project
           </button>
         </div>
       )}

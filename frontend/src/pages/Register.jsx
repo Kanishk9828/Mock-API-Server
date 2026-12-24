@@ -5,6 +5,7 @@ import { PlusCircle, Layers, Eye } from 'lucide-react';
 import JsonEditor from '../components/JsonEditor';
 import CopyButton from '../components/CopyButton';
 import toast from 'react-hot-toast';
+import { errorText, mockUrl } from '../lib/api';
 
 const SCHEMA_TEMPLATES = {
   'Custom': '{\n  "field_name": { "type": "string" },\n  "amount": { "type": "number" },\n  "status": { "type": "string", "enum": ["SUCCESS", "FAILED"] }\n}',
@@ -47,7 +48,7 @@ export default function Register() {
       // For simplicity, show the parsed schema as a preview
       const parsed = JSON.parse(schemaText);
       setPreviewResult(parsed);
-      toast.success('Schema is valid! Preview shown below.');
+      toast.success('The schema is valid');
     } catch {
       toast.error('Invalid JSON schema');
     } finally {
@@ -66,14 +67,13 @@ export default function Register() {
         module_name: moduleName.trim(),
         response_schema: schema,
       });
-      const mockUrl = `/mockserver/mock/${projectName.trim()}/${moduleName.trim()}`;
-      setRegistered({ projectName: projectName.trim(), moduleName: moduleName.trim(), mockUrl });
-      toast.success('Endpoint registered!');
+      setRegistered({ projectName: projectName.trim(), moduleName: moduleName.trim(), url: mockUrl(projectName.trim(), moduleName.trim()) });
+      toast.success('Endpoint registered');
     } catch (err) {
       if (err instanceof SyntaxError) {
         toast.error('Invalid JSON schema');
       } else {
-        toast.error(err.response?.data?.detail || 'Registration failed');
+        toast.error(errorText(err, 'Registration failed'));
       }
     } finally {
       setLoading(false);
@@ -82,28 +82,25 @@ export default function Register() {
 
   if (registered) {
     return (
-      <div className="max-w-2xl mx-auto text-center py-16">
-        <div className="w-16 h-16 rounded-full bg-green-500/10 flex items-center justify-center mx-auto mb-4">
-          <PlusCircle className="w-8 h-8 text-green-400" />
+      <div className="max-w-2xl mx-auto py-16">
+        <h2 className="text-2xl font-medium text-white mb-2">Endpoint ready</h2>
+        <p className="text-gray-400 mb-4">Send a POST request to this address:</p>
+        <div className="bg-gray-900 border border-gray-800 rounded-xl p-4 mb-6 flex flex-wrap items-center gap-3">
+          <code className="font-mono text-[13px] break-all text-gray-200">{registered.url}</code>
+          <CopyButton text={registered.url} />
         </div>
-        <h2 className="text-2xl font-bold text-white mb-2">Endpoint Registered!</h2>
-        <p className="text-gray-400 mb-4">Your mock endpoint is ready to use:</p>
-        <div className="bg-gray-900 border border-gray-800 rounded-xl p-4 mb-6 inline-block">
-          <code className="text-violet-400 text-sm">{registered.mockUrl}</code>
-          <CopyButton text={registered.mockUrl} className="ml-3" />
-        </div>
-        <div className="flex gap-3 justify-center">
+        <div className="flex gap-3">
           <button
             onClick={() => navigate(`/project/${registered.projectName}/module/${registered.moduleName}`)}
-            className="px-4 py-2 bg-violet-600 hover:bg-violet-500 text-white text-sm rounded-lg transition-colors"
+            className="px-4 py-2 bg-accent hover:bg-accent-hi text-accent-ink text-sm rounded-lg transition-colors"
           >
-            View Module
+            Open endpoint
           </button>
           <button
             onClick={() => { setRegistered(null); setProjectName(''); setModuleName(''); setSchemaText(SCHEMA_TEMPLATES['Custom']); setSelectedTemplate('Custom'); }}
             className="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-white text-sm rounded-lg transition-colors"
           >
-            Register Another
+            Create another
           </button>
         </div>
       </div>
@@ -111,21 +108,16 @@ export default function Register() {
   }
 
   return (
-    <div className="max-w-2xl mx-auto">
-      <div className="flex items-center gap-3 mb-6">
-        <div className="w-10 h-10 rounded-lg bg-violet-500/10 flex items-center justify-center">
-          <PlusCircle className="w-5 h-5 text-violet-400" />
+    <div className="max-w-3xl">
+      <div className="mb-6">
+          <h1 className="text-2xl font-medium text-white">Create endpoint</h1>
+          <p className="text-sm text-gray-400">Name it, describe the response, and it answers right away</p>
         </div>
-        <div>
-          <h1 className="text-2xl font-bold text-white">Register Endpoint</h1>
-          <p className="text-sm text-gray-400">Create a new mock endpoint with a response schema</p>
-        </div>
-      </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="block text-sm font-medium text-gray-300 mb-1">Project Name</label>
+            <label className="block text-sm font-medium text-gray-300 mb-1">Project name</label>
             <input
               value={projectName}
               onChange={(e) => setProjectName(e.target.value)}
@@ -136,7 +128,7 @@ export default function Register() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-300 mb-1">Module Name</label>
+            <label className="block text-sm font-medium text-gray-300 mb-1">Endpoint name</label>
             <input
               value={moduleName}
               onChange={(e) => setModuleName(e.target.value)}
@@ -148,11 +140,11 @@ export default function Register() {
           </div>
         </div>
 
-        {/* Schema Templates */}
+        {/* Start froms */}
         <div>
           <label className="block text-sm font-medium text-gray-300 mb-2">
             <Layers className="w-4 h-4 inline mr-1" />
-            Schema Template
+            Start from
           </label>
           <div className="flex flex-wrap gap-2 mb-3">
             {Object.keys(SCHEMA_TEMPLATES).map((name) => (
@@ -162,7 +154,7 @@ export default function Register() {
                 onClick={() => handleTemplateChange(name)}
                 className={`px-3 py-1.5 text-xs rounded-lg transition-colors ${
                   selectedTemplate === name
-                    ? 'bg-violet-600 text-white'
+                    ? 'bg-accent text-accent-ink'
                     : 'bg-gray-800 text-gray-400 hover:text-white hover:bg-gray-700'
                 }`}
               >
@@ -173,10 +165,10 @@ export default function Register() {
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-300 mb-1">Response Schema (JSON)</label>
+          <label className="block text-sm font-medium text-gray-300 mb-1">Response schema</label>
           <JsonEditor value={schemaText} onChange={setSchemaText} minHeight="300px" />
           {!isValidJson() && schemaText.length > 0 && (
-            <p className="mt-1 text-xs text-red-400">Invalid JSON - fix errors before submitting</p>
+            <p className="mt-1 text-xs text-red-400">This is not valid JSON. Fix errors before submitting</p>
           )}
         </div>
 
@@ -184,10 +176,10 @@ export default function Register() {
           <button
             type="submit"
             disabled={loading || !isValidJson()}
-            className="flex items-center gap-2 px-6 py-2.5 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white font-medium rounded-lg transition-colors"
+            className="flex items-center gap-2 px-6 py-2.5 bg-accent hover:bg-accent-hi disabled:opacity-50 text-accent-ink font-medium rounded-lg transition-colors"
           >
             <PlusCircle className="w-4 h-4" />
-            {loading ? 'Registering...' : 'Register Endpoint'}
+            {loading ? 'Creating' : 'Create endpoint'}
           </button>
           <button
             type="button"
@@ -196,7 +188,7 @@ export default function Register() {
             className="flex items-center gap-2 px-4 py-2.5 bg-gray-800 hover:bg-gray-700 disabled:opacity-50 text-white text-sm rounded-lg transition-colors"
           >
             <Eye className="w-4 h-4" />
-            Preview Schema
+            Check schema
           </button>
         </div>
       </form>
@@ -204,7 +196,7 @@ export default function Register() {
       {previewResult && (
         <div className="mt-6">
           <div className="flex items-center justify-between mb-2">
-            <label className="text-sm font-medium text-gray-300">Schema Preview</label>
+            <label className="text-sm font-medium text-gray-300">Schema</label>
             <CopyButton text={JSON.stringify(previewResult, null, 2)} />
           </div>
           <pre className="p-4 bg-gray-900 border border-gray-800 rounded-xl text-sm text-green-300 font-mono overflow-x-auto max-h-[400px] overflow-y-auto">

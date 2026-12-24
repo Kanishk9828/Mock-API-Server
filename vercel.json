@@ -4,10 +4,23 @@
   "installCommand": "cd frontend && npm ci",
   "buildCommand": "cd frontend && npm run build",
   "outputDirectory": "frontend/dist",
-  "regions": ["sin1"],
-  "functions": { "api/index.py": { "excludeFiles": "frontend/**" } },
+  "regions": [
+    "sin1"
+  ],
+  "functions": {
+    "api/index.py": {
+      "excludeFiles": "frontend/**",
+      "maxDuration": 120
+    }
+  },
   "rewrites": [
-    { "source": "/(mockserver/.*|docs|openapi.json)", "destination": "/api/index" },
-    { "source": "/(.*)", "destination": "/index.html" }
+    {
+      "source": "/(mockserver/.*|docs|openapi.json)",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
   ]
 }

@@ -8,12 +8,12 @@ MockVerse is an LLM-powered mock API server that lets developers register API en
 
 ## Features
 
-- **Mock Data Generation** — Register a JSON schema, call the endpoint, get realistic AI-generated data
+- **Mock Data Generation** — Register a JSON schema, call the endpoint, get realistic data, written by Claude or generated from the schema when the AI is off
 - **Reverse Schema Inference** — Paste a sample JSON response, get the inferred schema back
 - **AI API Designer** — Describe an API in plain English, get a full project with multiple endpoints auto-created
 - **Multi-Status-Code Schemas** — Define different response schemas per error code (400, 404, 500); LLM generates realistic error data
 - **Request Schema Validation** — Define expected input schema; invalid mock requests are rejected with helpful errors
-- **LLM Response Validation** — Claude's output is validated against the schema; auto-retries up to 3 times on mismatch
+- **LLM Response Validation** — Claude's output is validated against the schema; a mismatch falls back to data generated from the schema
 - **OpenAPI Export** — Download any project as a valid OpenAPI 3.0 spec file
 - **OpenAPI Import** — Upload an OpenAPI/Swagger spec to auto-register all endpoints
 - **Schema Versioning & Rollback** — Every schema edit is versioned; rollback to any previous version
@@ -32,7 +32,7 @@ MockVerse is an LLM-powered mock API server that lets developers register API en
 | **Backend** | Python 3.13, FastAPI 0.115, Uvicorn, async SQLAlchemy 2.0, Pydantic v2 |
 | **Frontend** | React 19, Vite 7, Tailwind CSS v4, CodeMirror 6, Axios, React Router v7, Lucide Icons |
 | **Database** | PostgreSQL 16 (Docker), with indexes, constraints, and composite unique keys |
-| **AI/LLM** | Anthropic Claude (`claude-sonnet-4-20250514`) via `langchain-anthropic` |
+| **AI/LLM** | Anthropic Claude (`claude-haiku-5-5` by default) via the `anthropic` SDK |
 | **Auth** | JWT tokens (`python-jose`), bcrypt password hashing (`passlib`), session-based tracking |
 
 ---
@@ -74,10 +74,11 @@ cd Mock-Api-Server
 Create a `.env` file in the project root:
 
 ```env
+# Optional. Without a key, mocks are generated from the schema and the AI designer is off
 ANTHROPIC_API_KEY=your-anthropic-api-key
-LLM_MODEL_NAME=claude-sonnet-4-20250514
-SYSTEM_PROMPT="You are a mock data generator..."
-REVERSE_SYSTEM_PROMPT="You are a reverse schema inference engine..."
+LLM_MODEL_NAME=claude-haiku-5-5
+AI_USER_DAILY=20
+AI_SITE_DAILY=300
 
 DATABASE_USER=postgres
 DATABASE_PASSWORD=your-secure-password
@@ -87,7 +88,6 @@ DATABASE_NAME=mockserver
 
 SECRET_KEY=your-jwt-secret-key
 ALGORITHM=HS256
-ACCESS_TOKEN_EXPIRE_MINUTES=60
 ```
 
 ### 3. Start PostgreSQL

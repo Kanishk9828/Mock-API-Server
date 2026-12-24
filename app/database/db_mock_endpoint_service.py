@@ -43,6 +43,14 @@ async def save_mock_endpoint(
                 role=role
             ))
 
+    elif user_id:
+        # the name belongs to a project someone already made: only its admins and maintainers may add to it
+        result = await session.execute(
+            select(ProjectUser.role).where(ProjectUser.project_id == project.project_id, ProjectUser.user_id == user_id)
+        )
+        if result.scalar_one_or_none() not in (UserRole.admin, UserRole.maintainer):
+            raise HTTPException(status_code=403, detail=f"The project name '{project_name}' is taken. Pick another name.")
+
     # Check if module already exists
     result = await session.execute(
         select(Module).where(Module.module_name == module_name, Module.project_id == project.project_id)

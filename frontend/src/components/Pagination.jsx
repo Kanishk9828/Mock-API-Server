@@ -36,7 +36,7 @@ export default function Pagination({ currentPage, totalPages, onPageChange }) {
           onClick={() => onPageChange(p)}
           className={`px-3 py-1 text-sm rounded transition-colors ${
             p === currentPage
-              ? 'bg-violet-600 text-white'
+              ? 'bg-accent text-accent-ink'
               : 'text-gray-400 hover:text-white hover:bg-gray-800'
           }`}
         >

@@ -29,14 +29,14 @@ export default function JsonEditor({ value, onChange, readOnly = false, minHeigh
       closeBrackets(),
       foldGutter(),
       json(),
-      oneDark,
       EditorView.theme({
-        '&': { minHeight, backgroundColor: '#0a0a0f', borderRadius: '12px', border: '1px solid #1f2937' },
-        '.cm-content': { fontFamily: 'ui-monospace, monospace', fontSize: '13px', padding: '12px 0' },
-        '.cm-gutters': { backgroundColor: '#0a0a0f', borderRight: '1px solid #1f2937', borderRadius: '12px 0 0 12px' },
-        '.cm-activeLine': { backgroundColor: '#1f293740' },
-        '&.cm-focused': { outline: '2px solid #7c3aed' },
+        '&': { minHeight, backgroundColor: '#0f0f10', borderRadius: '12px', border: '1px solid #29292c' },
+        '.cm-content': { fontFamily: '"Geist Mono Variable", ui-monospace, monospace', fontSize: '13px', padding: '12px 0' },
+        '.cm-gutters': { backgroundColor: '#0f0f10', borderRight: '1px solid #29292c', borderRadius: '12px 0 0 12px' },
+        '.cm-activeLine': { backgroundColor: '#ffffff08' },
+        '&.cm-focused': { outline: '2px solid #5fd08a' },
       }),
+      oneDark, // after our theme, which wins where both set a value
       keymap.of([
         ...defaultKeymap,
         ...historyKeymap,

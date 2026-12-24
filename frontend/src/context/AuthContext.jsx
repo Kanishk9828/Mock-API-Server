@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useState } from 'react';
 import api from '../lib/api';
 
 const AuthContext = createContext(null);
@@ -33,7 +33,7 @@ export function AuthProvider({ children }) {
   const logout = async () => {
     try {
       await api.post('/logout');
-    } catch {}
+    } catch { /* the login is dropped here either way */ }
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     setToken(null);

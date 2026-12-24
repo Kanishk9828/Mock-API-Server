@@ -32,7 +32,8 @@ export default function App() {
         <Toaster
           position="top-right"
           toastOptions={{
-            style: { background: '#1f2937', color: '#f3f4f6', border: '1px solid #374151' },
+            success: { iconTheme: { primary: '#5fd08a', secondary: '#0d1f14' } },
+            style: { background: '#29292c', color: '#ededed', border: '1px solid #3a3a3e', fontSize: 14 },
           }}
         />
         <Routes>

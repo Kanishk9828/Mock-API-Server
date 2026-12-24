@@ -4,6 +4,7 @@ import api from '../lib/api';
 import { ArrowLeft, Users, UserPlus, Trash2, Shield } from 'lucide-react';
 import ConfirmModal from '../components/ConfirmModal';
 import toast from 'react-hot-toast';
+import { errorText } from '../lib/api';
 
 const ROLES = ['admin', 'maintainer', 'reader'];
 
@@ -37,7 +38,7 @@ export default function TeamManagement() {
       setShowAdd(false);
       fetchTeam();
     } catch (err) {
-      toast.error(err.response?.data?.detail || 'Failed to add member');
+      toast.error(errorText(err, 'Failed to add member'));
     } finally {
       setAdding(false);
     }
@@ -50,7 +51,7 @@ export default function TeamManagement() {
       toast.success('Role updated');
       fetchTeam();
     } catch (err) {
-      toast.error(err.response?.data?.detail || 'Failed to update role');
+      toast.error(errorText(err, 'Failed to update role'));
     }
   };
 
@@ -60,7 +61,7 @@ export default function TeamManagement() {
       toast.success('Member removed');
       fetchTeam();
     } catch (err) {
-      toast.error(err.response?.data?.detail || 'Failed to remove member');
+      toast.error(errorText(err, 'Failed to remove member'));
     } finally {
       setRemoveModal({ open: false, userId: null, mail: null });
     }
@@ -75,7 +76,7 @@ export default function TeamManagement() {
   if (loading) {
     return (
       <div className="text-center py-20">
-        <div className="inline-block w-8 h-8 border-2 border-violet-500 border-t-transparent rounded-full animate-spin mb-4" />
+        <div className="inline-block w-8 h-8 border-2 border-violet-500 border-t-transparent rounded-full motion-safe:animate-spin mb-4" />
         <p className="text-gray-400">Loading team...</p>
       </div>
     );
@@ -89,17 +90,14 @@ export default function TeamManagement() {
 
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-violet-500/10 flex items-center justify-center">
-            <Users className="w-5 h-5 text-violet-400" />
-          </div>
           <div>
-            <h1 className="text-2xl font-bold text-white">Team</h1>
+            <h1 className="text-2xl font-medium text-white">Team</h1>
             <p className="text-sm text-gray-400">{members.length} member(s) in {projectName}</p>
           </div>
         </div>
         <button
           onClick={() => setShowAdd(!showAdd)}
-          className="flex items-center gap-1.5 px-4 py-2 bg-violet-600 hover:bg-violet-500 text-sm text-white rounded-lg transition-colors"
+          className="flex items-center gap-1.5 px-4 py-2 bg-accent hover:bg-accent-hi text-sm text-accent-ink rounded-lg transition-colors"
         >
           <UserPlus className="w-4 h-4" /> Add Member
         </button>
@@ -130,9 +128,9 @@ export default function TeamManagement() {
             <button
               type="submit"
               disabled={adding}
-              className="px-4 py-2 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white text-sm rounded-lg transition-colors"
+              className="px-4 py-2 bg-accent hover:bg-accent-hi disabled:opacity-50 text-accent-ink text-sm rounded-lg transition-colors"
             >
-              {adding ? 'Adding...' : 'Add'}
+              {adding ? 'Adding' : 'Add'}
             </button>
           </div>
           <p className="text-xs text-gray-500 mt-2">User must have a MockVerse account to be added.</p>

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import AuthForm from '../components/AuthForm';
 import toast from 'react-hot-toast';
+import { errorText } from '../lib/api';
 
 export default function Signup() {
   const [loading, setLoading] = useState(false);
@@ -13,10 +14,10 @@ export default function Signup() {
     setLoading(true);
     try {
       await signup(mail, password);
-      toast.success('Account created!');
+      toast.success('Account created');
       navigate('/');
     } catch (err) {
-      toast.error(err.response?.data?.detail || 'Signup failed');
+      toast.error(errorText(err, 'Signup failed'));
     } finally {
       setLoading(false);
     }

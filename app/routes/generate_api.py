@@ -1,19 +1,26 @@
+import logging
+from uuid import uuid4
+
+import anthropic
 from fastapi import APIRouter, HTTPException, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
-from pydantic import BaseModel
+from sqlalchemy.future import select
+from pydantic import BaseModel, Field
 from typing import Optional
 from app.database.db import get_db
-from app.database.db_model_v2 import User
+from app.database.db_model_v2 import Project, User
 from app.database.db_mock_endpoint_service import save_mock_endpoint
 from app.dependencies.authenticate import get_current_user
-from app.services.llm_service import LLMService
+from app.services import llm_service
+
+logger = logging.getLogger("mockverse")
 
 router = APIRouter()
 
 
 class GenerateAPIRequest(BaseModel):
-    description: str
-    project_name: Optional[str] = None
+    description: str = Field(min_length=10, max_length=2000)
+    project_name: Optional[str] = Field(None, max_length=100)
 
 
 @router.post("/mockserver/generate-api")
@@ -28,17 +35,17 @@ async def generate_api_from_description(
     and ready to mock.
     """
     try:
-        llm = LLMService(mode="design")
-        result = llm.generate(
-            {"description": body.description},
-            max_tokens=4000,
-            temperature=0.7
-        )
-    except Exception as e:
-        raise HTTPException(500, f"API design generation failed: {str(e)}")
+        result = await llm_service.design_api(body.description, current_user.user_id)
+    except llm_service.AIUnavailable as e:
+        raise HTTPException(503, str(e))
+    except (anthropic.APIError, ValueError) as e:
+        logger.error("API design failed: %s", e)
+        raise HTTPException(502, "The AI did not return a usable design. Try again, or describe it differently.")
 
     # Use provided project_name or the one Claude suggested
     project_name = body.project_name or result.get("project_name", "GeneratedProject")
+    if not body.project_name and (await db.execute(select(Project).where(Project.project_name == project_name))).scalar_one_or_none():
+        project_name = f"{project_name}-{uuid4().hex[:4]}"  # the AI picked a name that is already in use
     modules = result.get("modules", [])
 
     if not modules:

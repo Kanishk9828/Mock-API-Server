@@ -4,6 +4,7 @@ import { FileJson, ArrowRight, RotateCcw } from 'lucide-react';
 import JsonEditor from '../components/JsonEditor';
 import CopyButton from '../components/CopyButton';
 import toast from 'react-hot-toast';
+import { errorText } from '../lib/api';
 
 const SAMPLE_JSON = `{
   "orderId": "ORD-12345",
@@ -38,9 +39,9 @@ export default function SchemaGenerator() {
       const parsed = JSON.parse(inputJson);
       const res = await api.post('/generate-schema', { response: parsed });
       setResult(res.data);
-      toast.success('Schema inferred successfully!');
+      toast.success('Schema ready');
     } catch (err) {
-      toast.error(err.response?.data?.detail || 'Schema inference failed');
+      toast.error(errorText(err, 'Schema inference failed'));
     } finally {
       setLoading(false);
     }
@@ -53,22 +54,17 @@ export default function SchemaGenerator() {
 
   return (
     <div className="max-w-4xl mx-auto">
-      <div className="flex items-center gap-3 mb-6">
-        <div className="w-10 h-10 rounded-lg bg-violet-500/10 flex items-center justify-center">
-          <FileJson className="w-5 h-5 text-violet-400" />
+      <div className="mb-6">
+          <h1 className="text-2xl font-medium text-white">Schema from a sample</h1>
+          <p className="text-sm text-gray-400">Paste a real JSON response and get the schema to use for a mock</p>
         </div>
-        <div>
-          <h1 className="text-2xl font-bold text-white">Schema Generator</h1>
-          <p className="text-sm text-gray-400">Paste a sample JSON response and AI will infer the schema</p>
-        </div>
-      </div>
 
       <form onSubmit={handleGenerate}>
         <div className="grid gap-6 lg:grid-cols-2">
           {/* Input */}
           <div>
             <div className="flex items-center justify-between mb-2">
-              <label className="text-sm font-medium text-gray-300">Sample JSON Response</label>
+              <label className="text-sm font-medium text-gray-300">Sample response</label>
               <button
                 type="button"
                 onClick={handleReset}
@@ -79,14 +75,14 @@ export default function SchemaGenerator() {
             </div>
             <JsonEditor value={inputJson} onChange={setInputJson} minHeight="400px" />
             {!isValidJson() && inputJson.length > 0 && (
-              <p className="mt-1 text-xs text-red-400">Invalid JSON — fix errors before generating</p>
+              <p className="mt-1 text-xs text-red-400">This is not valid JSON. Fix errors before generating</p>
             )}
           </div>
 
           {/* Output */}
           <div>
             <div className="flex items-center justify-between mb-2">
-              <label className="text-sm font-medium text-gray-300">Inferred Schema</label>
+              <label className="text-sm font-medium text-gray-300">Schema</label>
               {result && <CopyButton text={JSON.stringify(result, null, 2)} />}
             </div>
             {result ? (
@@ -94,7 +90,7 @@ export default function SchemaGenerator() {
             ) : (
               <div className="flex items-center justify-center border border-dashed border-gray-800 rounded-xl bg-gray-900/50" style={{ minHeight: '400px' }}>
                 <p className="text-sm text-gray-600">
-                  {loading ? 'Inferring schema...' : 'Schema will appear here'}
+                  {loading ? 'Reading the sample' : 'Schema will appear here'}
                 </p>
               </div>
             )}
@@ -105,17 +101,17 @@ export default function SchemaGenerator() {
           <button
             type="submit"
             disabled={loading || !isValidJson()}
-            className="flex items-center gap-2 px-6 py-2.5 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white font-medium rounded-lg transition-colors"
+            className="flex items-center gap-2 px-6 py-2.5 bg-accent hover:bg-accent-hi disabled:opacity-50 text-accent-ink font-medium rounded-lg transition-colors"
           >
             {loading ? (
               <>
                 <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                Inferring Schema...
+                Reading the sample
               </>
             ) : (
               <>
                 <ArrowRight className="w-4 h-4" />
-                Generate Schema
+                Get schema
               </>
             )}
           </button>

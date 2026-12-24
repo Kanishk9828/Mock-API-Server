@@ -19,7 +19,7 @@ export default class ErrorBoundary extends Component {
       return (
         <div className="min-h-screen bg-gray-950 flex items-center justify-center p-8">
           <div className="bg-red-900/20 border border-red-800 rounded-xl p-6 max-w-xl w-full">
-            <h2 className="text-lg font-bold text-red-300 mb-2">Something went wrong</h2>
+            <h2 className="text-lg font-medium text-red-300 mb-2">Something went wrong</h2>
             <pre className="text-sm text-red-200/70 whitespace-pre-wrap break-words">
               {this.state.error?.message || 'Unknown error'}
             </pre>

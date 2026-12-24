@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Copy, Check } from 'lucide-react';
 
-export default function CopyButton({ text, className = '' }) {
+export default function CopyButton({ text, label = 'Copy', title, className = '' }) {
   const [copied, setCopied] = useState(false);
 
   const handleCopy = async (e) => {
@@ -27,15 +27,16 @@ export default function CopyButton({ text, className = '' }) {
   return (
     <button
       onClick={handleCopy}
-      className={`inline-flex items-center gap-1 px-2 py-1 text-xs rounded transition-colors ${
+      className={`inline-flex items-center shrink-0 gap-1.5 h-8 px-2.5 text-[13px] rounded-lg transition-colors ${
         copied
           ? 'bg-green-900/50 text-green-300'
           : 'bg-gray-800 text-gray-400 hover:text-white hover:bg-gray-700'
       } ${className}`}
-      title="Copy to clipboard"
+      type="button"
+      title={title}
     >
       {copied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-      {copied ? 'Copied!' : 'Copy'}
+      {copied ? 'Copied' : label}
     </button>
   );
 }

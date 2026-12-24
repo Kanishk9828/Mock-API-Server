@@ -1,12 +1,13 @@
 import logging
 
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 
 from app.models.schemas import MockCallBody
 from app.database.db_model_v2 import Project, Module, User, MockResponseLog
-from app.services.llm_service import LLMService, validate_request_input
+from app.services import llm_service
+from app.services.llm_service import validate_request_input
 from app.database.db import get_db
 from app.dependencies.authenticate import get_current_user
 from app.dependencies.rbac import require_project_role
@@ -33,6 +34,7 @@ async def generate_mock_response(
     project_name: str,
     module_name: str,
     body: MockCallBody,
+    response: Response,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_project_role("admin", "maintainer", "reader"))
 ):
@@ -70,9 +72,8 @@ async def generate_mock_response(
         if error_schema:
             # Generate error response from the error schema using LLM
             try:
-                llm = LLMService(mode="mock")
-                payload = {"schema": error_schema, "input": request_input}
-                mock_response = llm.generate(payload, validate_schema=error_schema)
+                mock_response, source = await llm_service.mock_response(error_schema, request_input, current_user.user_id)
+                response.headers["X-Mock-Source"] = source
 
                 log = MockResponseLog(
                     module_id=module.module_id,
@@ -92,14 +93,9 @@ async def generate_mock_response(
             return {**default, "status_code": status_code}
 
     # 200 — generate from main response schema with validation
-    payload = {
-        "schema": module.schema,
-        "input": request_input
-    }
-
     try:
-        llm = LLMService(mode="mock")
-        mock_response = llm.generate(payload, validate_schema=module.schema)
+        mock_response, source = await llm_service.mock_response(module.schema, request_input, current_user.user_id)
+        response.headers["X-Mock-Source"] = source
 
         log = MockResponseLog(
             module_id=module.module_id,

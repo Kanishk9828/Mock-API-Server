@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import AuthForm from '../components/AuthForm';
 import toast from 'react-hot-toast';
+import { errorText } from '../lib/api';
 
 export default function Login() {
   const [loading, setLoading] = useState(false);
@@ -13,10 +14,10 @@ export default function Login() {
     setLoading(true);
     try {
       await login(mail, password);
-      toast.success('Welcome back!');
+      toast.success('Logged in');
       navigate('/');
     } catch (err) {
-      toast.error(err.response?.data?.detail || 'Login failed');
+      toast.error(errorText(err, 'Login failed'));
     } finally {
       setLoading(false);
     }
